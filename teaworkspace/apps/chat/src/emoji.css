@@ -1,0 +1,8 @@
+/* Emoji 100% 不透明,文字維持原本的透明度(說明見 emoji.tsx)。
+   彩色 emoji 只吃文字顏色的透明度、不吃顏色本身;顏色取「目前文字色、透明度改成 1」,
+   萬一某個字型把它畫成單色字形,也跟旁邊的文字同色。
+   第一行是不支援 relative color 的瀏覽器的退路(系統文字色,一樣不透明)。 */
+.emoji-glyph {
+  color: CanvasText;
+  color: rgb(from currentColor r g b / 1);
+}

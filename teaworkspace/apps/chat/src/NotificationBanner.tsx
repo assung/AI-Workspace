@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AgentLogo, Avatar, Button, Popover, PopoverContent, PopoverTrigger, Tag, Tooltip, TooltipContent, TooltipTrigger } from '@qijenchen/design-system'
 import { FileText, HardDrive, Hexagon, ListChecks, MessageCircle, SendHorizontal, Settings, Smile, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { NATIVE_APPS, type NativeAppKey } from './WorkspaceSettings'
+import { EMOJI_GLYPH_CLASS } from './emoji'
 
 export type BannerApp = NativeAppKey | 'agent'
 
@@ -373,8 +374,9 @@ export function NotificationBanner({
           className="absolute inset-0 z-10 flex items-center justify-center rounded-[8px] motion-safe:animate-[nb-overlay-in_150ms_ease-out]"
           style={{ background: 'rgba(0, 0, 0, 0.45)' }}
         >
+          {/* emoji 100% 不透明(emoji.tsx):這層在卡片外、繼承頁面 text-foreground(黑 85%),不處理的話 emoji 會透出底下的卡片文字 */}
           <span
-            className="leading-none motion-safe:animate-[nb-react-pop_700ms_both] motion-reduce:animate-[nb-overlay-in_150ms_ease-out]"
+            className={`leading-none ${EMOJI_GLYPH_CLASS} motion-safe:animate-[nb-react-pop_700ms_both] motion-reduce:animate-[nb-overlay-in_150ms_ease-out]`}
             style={{ fontSize: emojiFontPx(80) }}
           >
             {reacted.emoji}

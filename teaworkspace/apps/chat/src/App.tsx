@@ -93,6 +93,7 @@ import { TAgentPage, type TAgentRoute } from './TAgentPage'
 import { TasksPage, type TasksRoute } from './TasksPage'
 import { DrivePage, type DriveRoute } from './DrivePage'
 import { DocsPage, type DocsRoute } from './DocsPage'
+import { EmojiText, EMOJI_GLYPH_CLASS, emojiHtml } from './emoji'
 import { BannerStack, QUICK_REACTIONS, emojiFontPx, routeNotification, useBannerStack, type BannerData, type IncomingEvent } from './NotificationBanner'
 import { WorkspaceSettingsModal, WorkspaceAccountMenu, defaultNotificationPrefs, isPaused, type NotificationPrefs, type SettingsRoute } from './WorkspaceSettings'
 import { K8S_IMAGEPULL_SCRIPT } from './tagentScripts'
@@ -1257,7 +1258,7 @@ function RoomRow({
           {/* Line 2: preview (flex-1 truncate) + unread dot (8×8 with 6px each side via px-1.5; invisible on hover) */}
           <div className="flex items-center">
             <p className="min-w-0 flex-1 truncate" style={subtitleStyle}>
-              {previewText}
+              <EmojiText>{previewText}</EmojiText>
             </p>
             {isUnread && (
               <span className="flex shrink-0 px-1.5 group-hover/row:invisible">
@@ -1741,7 +1742,7 @@ function ReactionBar({ onOpenThread, mine, room, hideReplyInThread, onEdit }: { 
               className="flex h-8 w-8 items-center justify-center rounded leading-none hover:bg-neutral-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               style={{ fontSize: emojiFontPx(24) }}
             >
-              <span aria-hidden>{r.emoji}</span>
+              <span aria-hidden className={EMOJI_GLYPH_CLASS}>{r.emoji}</span>
             </button>
           </TooltipTrigger>
           <TooltipContent>{r.label}</TooltipContent>
@@ -1883,9 +1884,9 @@ function MessageBubble({
         style={flashing ? { backgroundColor: 'var(--color-indigo-6)' } : undefined}
       >
         {message.html ? (
-          <div className="rich-text break-words" dangerouslySetInnerHTML={{ __html: message.html }} />
+          <div className="rich-text break-words" dangerouslySetInnerHTML={{ __html: emojiHtml(message.html) }} />
         ) : (
-          <p className="whitespace-pre-wrap break-words">{message.text}</p>
+          <p className="whitespace-pre-wrap break-words"><EmojiText>{message.text}</EmojiText></p>
         )}
         {message.images && message.images.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -1949,7 +1950,7 @@ function MessageBubble({
                 className="flex h-6 items-center gap-1 rounded-full border bg-surface px-2 py-1 hover:bg-neutral-hover"
                 style={{ borderColor: 'var(--color-neutral-5)' }}
               >
-                <span style={{ fontSize: 16, lineHeight: 1 }}>{r.emoji}</span>
+                <span className={EMOJI_GLYPH_CLASS} style={{ fontSize: 16, lineHeight: 1 }}>{r.emoji}</span>
                 <span style={{ fontSize: 12, fontWeight: 400, lineHeight: '130%', color: 'var(--color-neutral-8)' }}>{r.count}</span>
               </button>
             ))}
@@ -2027,7 +2028,7 @@ function MessageBubble({
       >
         <MessagesSquare size={16} className="shrink-0" style={{ color: 'var(--color-primary)' }} />
         <span className="min-w-0 truncate" style={{ fontSize: 12, fontWeight: 400, lineHeight: '130%', color: 'var(--color-neutral-7)' }}>
-          replied to a thread: {repliedParent.text}
+          replied to a thread: <EmojiText>{repliedParent.text}</EmojiText>
         </span>
       </button>
     </div>
@@ -2468,7 +2469,7 @@ function SearchResultsColumn({
                   <span className="truncate" style={{ fontSize: 13, fontWeight: 500 }}>{author?.name ?? message.author}</span>
                   <span className="truncate" style={{ fontSize: 12, color: 'var(--color-neutral-7)' }}>in {room.title}</span>
                 </div>
-                <p className="truncate" style={{ fontSize: 13, color: 'var(--color-neutral-8)' }}>{message.text}</p>
+                <p className="truncate" style={{ fontSize: 13, color: 'var(--color-neutral-8)' }}><EmojiText>{message.text}</EmojiText></p>
               </div>
               <span className="shrink-0" style={{ fontSize: 11, color: 'var(--color-neutral-6)' }}>{formatListTime(message, now)}</span>
             </button>
