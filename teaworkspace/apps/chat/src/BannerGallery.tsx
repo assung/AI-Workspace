@@ -44,7 +44,7 @@ const DELIVERED: Scenario[] = [
   {
     title: 'Chats — 群組裡的轉傳訊息',
     gate: 'Chats › Messages › New messages = Show in banner',
-    behavior: '第一排群組名,第二排「人名 forwarded a message: 附話」;沒附話就只寫「人名 forwarded a message」。原訊息不放在卡上,點開聊天才看得到。Reply 回的是群組,不是原作者。',
+    behavior: '第一排群組名;動作列(muted)「人名 forwarded a message」,下一列是附話(沒附話就空);頭像右下角轉傳徽章。原訊息不放在卡上,點開聊天才看得到。Reply 回的是群組,不是原作者。',
     data: {
       id: 'forward', threadKey: 'chat:product-team', app: 'chats', context: 'Product Team 產品團隊', actor: P.yui,
       body: 'FYI, this changes our packaging timeline.',
@@ -276,14 +276,14 @@ function ActionVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
   )
 }
 
-/** Emoji 回應(2026-11-17 user):頭像右下角 18px emoji 徽章(emoji 14px,右下各外推 4px);第一排人名、第二排「Reacted to your message: …」 */
+/** Emoji 回應(2026-11-17 user):頭像右下角 18px emoji 徽章(emoji 14px,右下各外推 4px);2026-12-02 起動作列「Reacted to your message」+ 訊息列 = 被回應的訊息 */
 const REACT: { key: string; title: string; note: string; s: Scenario }[] = [
   {
     key: 'dm', title: 'DM', note: '對方對你的訊息按了 emoji。第一排是人名。',
     s: { title: '', gate: '', behavior: '', data: { id: 'react-dm', threadKey: 'chat:shinichi:reactions', app: 'chats', actor: P.shinichi, reaction: { emoji: '👍', message: 'Confirmed, ordering 20 kg from the Lugu Co-op today.' }, body: '', reply: true, time: 'now' } },
   },
   {
-    key: 'group', title: 'Group chat', note: '群組成員對你的訊息按了 emoji。第一排是群組名,第二排開頭是回應的人。',
+    key: 'group', title: 'Group chat', note: '群組成員對你的訊息按了 emoji。第一排是群組名,動作列開頭是回應的人。',
     s: { title: '', gate: '', behavior: '', data: { id: 'react-group', threadKey: 'chat:product-team:reactions', app: 'chats', context: 'Product Team 產品團隊', actor: P.yui, reaction: { emoji: '🎉', message: 'The Q4 tasting kit launches on Nov 28!' }, body: '', reply: true, time: 'now' } },
   },
 ]
@@ -293,7 +293,7 @@ function ReactionVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
       <div className="flex flex-col gap-2">
         <h2 className="text-h5 font-semibold">Emoji 回應</h2>
         <p className="max-w-[68ch] text-body text-fg-secondary">
-          有人對你的訊息按了 emoji。頭像右下角疊一個 16px 的白底圓,裡面放 12px 的 emoji;圓的外框 1.5px 用卡片底色,看起來像從頭像挖出一圈。Emoji 回應不能回覆,所以卡片比較矮。
+          有人對你的訊息按了 emoji。頭像右下角疊一個 18px 的白底圓,裡面放 14px 的 emoji;圓的外框 1.5px 用卡片底色,看起來像從頭像挖出一圈。動作與訊息分兩列:動作列(muted)「Reacted to your message」,下一列是被回應的那則訊息;Compact 只放動作列。Emoji 回應不能回覆,所以卡片比較矮。
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[repeat(3,360px)]">
@@ -354,14 +354,14 @@ function PriorityVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
   )
 }
 
-/** @ 提及(2026-11-17 user):第一排名字左邊加「@You」/「@All」標籤(大小同 APP 標籤,底 #FFECB2、字 #C36100,間距 8) */
+/** @ 提及(2026-12-02 user):頭像右下角 at-sign 徽章(取代原本第一排的 @You / @All 黃色標籤);動作列「@mentioned you / @mentioned all」+ 訊息列 */
 const MENTION: { key: string; title: string; note: string; s: Scenario }[] = [
   {
     key: 'dm-you', title: 'DM · @You', note: '一對一聊天裡被點名。',
     s: { title: '', gate: '', behavior: '', data: { id: 'm-dm', threadKey: 'chat:shinichi', app: 'chats', actor: P.shinichi, body: '@Me the Lugu Co-op needs your sign-off on the 20 kg order by 3 PM.', mention: 'you', reply: true, time: 'now' } },
   },
   {
-    key: 'group-you', title: 'Group chat · @You', note: '群組裡被點名。第一排是群組名,第二排「人名: 訊息」。',
+    key: 'group-you', title: 'Group chat · @You', note: '群組裡被點名。第一排是群組名,動作列「人名 @mentioned you」,下一列是訊息。',
     s: { title: '', gate: '', behavior: '', data: { id: 'm-group', threadKey: 'chat:product-team', app: 'chats', context: 'Product Team 產品團隊', actor: P.guanyu, body: '@Me can you confirm the launch date for the Q4 tasting kit?', mention: 'you', reply: true, time: 'now' } },
   },
   {
@@ -375,7 +375,7 @@ function MentionVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
       <div className="flex flex-col gap-2">
         <h2 className="text-h5 font-semibold">@ 提及</h2>
         <p className="max-w-[68ch] text-body text-fg-secondary">
-          被 @ 時,第一排名字左邊多一個標籤:點名你是「@You」,@所有人是「@All」。標籤大小同 APP 標籤,顏色固定(底 #FFECB2、字 #C36100),與名字間距 8。
+          被 @ 時,頭像右下角疊一個 at-sign 徽章(同 Emoji 回應的徽章:18px 白底圓、圖示 14px)。動作與訊息分兩列:動作列(muted)點名你是「@mentioned you」,@所有人是「@mentioned all」,Group chat 前面接人名;下一列是訊息內文。Compact 只放動作列。
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[repeat(3,360px)]">
@@ -401,19 +401,19 @@ function MentionVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
 const FWD_ORIGINAL = { from: 'Haibara Ai 灰原哀', body: 'Lab results for batch #3 are in. Moisture is 0.4% over spec, so the lot needs another drying pass.' }
 const FORWARD: { key: string; title: string; note: string; s: Scenario }[] = [
   {
-    key: 'dm-only', title: 'DM · Forward only', note: '只轉傳,沒附話:「Forwarded a message」。',
+    key: 'dm-only', title: 'DM · Forward only', note: '只轉傳,沒附話:只有動作列「Forwarded a message」。',
     s: { title: '', gate: '', behavior: '', data: { id: 'f-dm', threadKey: 'chat:shinichi', app: 'chats', actor: P.shinichi, body: '', forwarded: FWD_ORIGINAL, reply: true, time: 'now' } },
   },
   {
-    key: 'dm-text', title: 'DM · Forward + text', note: '轉傳時另外附了話:「Forwarded a message: 附話」。',
+    key: 'dm-text', title: 'DM · Forward + text', note: '轉傳時另外附了話:動作列「Forwarded a message」,下一列是附話。',
     s: { title: '', gate: '', behavior: '', data: { id: 'f-dm-text', threadKey: 'chat:shinichi', app: 'chats', actor: P.shinichi, body: 'Can you check with the Lugu Co-op whether they can re-dry this lot before Friday?', forwarded: FWD_ORIGINAL, reply: true, time: 'now' } },
   },
   {
-    key: 'group-only', title: 'Group chat · Forward only', note: '第一排群組名,第二排「人名 forwarded a message」。',
+    key: 'group-only', title: 'Group chat · Forward only', note: '第一排群組名,動作列「人名 forwarded a message」。',
     s: { title: '', gate: '', behavior: '', data: { id: 'f-group', threadKey: 'chat:product-team', app: 'chats', context: 'Product Team 產品團隊', actor: P.yui, body: '', forwarded: FWD_ORIGINAL, reply: true, time: 'now' } },
   },
   {
-    key: 'group-text', title: 'Group chat · Forward + text', note: '第二排「人名 forwarded a message: 附話」。',
+    key: 'group-text', title: 'Group chat · Forward + text', note: '動作列「人名 forwarded a message」,下一列是附話。',
     s: { title: '', gate: '', behavior: '', data: { id: 'f-group-text', threadKey: 'chat:product-team', app: 'chats', context: 'Product Team 產品團隊', actor: P.yui, body: 'FYI, this changes our packaging timeline.', forwarded: FWD_ORIGINAL, reply: true, time: 'now' } },
   },
 ]
@@ -423,7 +423,7 @@ function ForwardVariants({ onPlay }: { onPlay: (s: Scenario) => void }) {
       <div className="flex flex-col gap-2">
         <h2 className="text-h5 font-semibold">轉傳</h2>
         <p className="max-w-[68ch] text-body text-fg-secondary">
-          第一排同 DM / Group chat。第二排看轉傳時有沒有另外附話:沒有 →「Forwarded a message」;有 →「Forwarded a message: 附話」。Group chat 前面接轉傳的人名(「人名 forwarded a message…」)。可以回覆,回到這個聊天。
+          第一排同 DM / Group chat,頭像右下角疊轉傳徽章(同 Emoji 回應的徽章)。動作與訊息分兩列:動作列(muted)「Forwarded a message」,Group chat 前面接轉傳的人名;下一列是轉傳時附的話,沒附話就空著。Compact 只放動作列。可以回覆,回到這個聊天。
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[repeat(2,360px)]">
@@ -458,7 +458,7 @@ function PreviewHiddenVariants() {
       <div className="flex flex-col gap-2">
         <h2 className="text-h5 font-semibold">訊息預覽關閉</h2>
         <p className="max-w-[68ch] text-body text-fg-secondary">
-          Display › Show message and content previews 未勾選時,第一排照常(人名 / 群組名 / app 名,@You、APP 標籤與 emoji 也保留),第二排不論什麼情境一律「Message preview hidden」。App 的動作按鈕也一起藏起來:看不到內容就不能直接核准 / 拒絕,點卡片打開 app 處理。
+          Display › Show message and content previews 未勾選時,第一排照常(人名 / 群組名 / app 名,APP 標籤與頭像徽章也保留),第二排不論什麼情境一律「Message preview hidden」。App 的動作按鈕也一起藏起來:看不到內容就不能直接核准 / 拒絕,點卡片打開 app 處理。
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[repeat(2,360px)]">
