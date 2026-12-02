@@ -16,7 +16,7 @@
 // - 卡上「為什麼收到」一行(規格第 10 節第 1 點)。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AgentLogo, Avatar, Button, Popover, PopoverContent, PopoverTrigger, Tag, Tooltip, TooltipContent, TooltipTrigger } from '@qijenchen/design-system'
-import { FileText, HardDrive, Hexagon, ListChecks, MessageCircle, SendHorizontal, BellRing, Settings, Smile, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { AtSign, FileText, Forward, HardDrive, Hexagon, ListChecks, MessageCircle, SendHorizontal, BellRing, Settings, Smile, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { NATIVE_APPS, type NativeAppKey } from './WorkspaceSettings'
 
 export type BannerApp = NativeAppKey | 'agent'
@@ -60,10 +60,9 @@ export type BannerData = {
   actions?: BannerAction[]
   time?: string
   /**
-   * 轉傳的訊息(2026-11-17 user):body = 轉傳者另外附的話(可空)。第二排:
-   * 只轉傳 → DM「Forwarded a message」/ Group「人名 forwarded a message」;
-   * 轉傳 + 附話 → DM「Forwarded a message: 附話」/ Group「人名 forwarded a message: 附話」。
-   * from / body = 原訊息的作者與內容(卡片不顯示,點開聊天才看得到)。
+   * 轉傳的訊息(2026-11-17 user;2026-12-02 改成動作 / 訊息分兩列):body = 轉傳者另外附的話(可空)。
+   * 動作列(muted):DM「Forwarded a message」/ Group「人名 forwarded a message」;訊息列 = 附話(沒附話就空)。
+   * 頭像右下角徽章 = lucide forward。from / body = 原訊息的作者與內容(卡片不顯示,點開聊天才看得到)。
    */
   forwarded?: { from: string; body: string }
   /**
@@ -79,10 +78,15 @@ export type BannerData = {
   /**
    * Emoji 回應(2026-11-17 user):DM / Group chat 裡有人對你的訊息按了 emoji。
    * 頭像右下角疊一個 16px 白底圓(emoji 12px 置中,外框 1.5px = 卡片底色,畫在圓外);不能回覆 → 卡片 hug。
-   * DM:第一排人名、第二排「Reacted to your message: …」;Group chat:第一排群組名、第二排「人名 reacted to your message: …」。
+   * DM:第一排人名;Group chat:第一排群組名。動作列(muted):DM「Reacted to your message」/ Group「人名 reacted to your message」;
+   * 訊息列 = 被回應的那則訊息(2026-12-02 改成兩列)。
    */
   reaction?: { emoji: string; message: string }
-  /** 被 @ 提及(2026-11-17 user):'you' = 點名你 →「@You」標籤;'all' = @All →「@All」標籤。訊息內文本身含 @名字 / @All。 */
+  /**
+   * 被 @ 提及:'you' = 點名你;'all' = @All。訊息內文本身含 @名字 / @All。
+   * 2026-12-02 user:第一排的 @You / @All 黃色標籤移除,改成頭像右下角徽章(lucide at-sign)+ 動作列
+   * (muted:DM「@mentioned you / @mentioned all」/ Group「人名 @mentioned you / @mentioned all」,2026-12-02 user 定字串),訊息列 = 內文。
+   */
   mention?: 'you' | 'all'
   /** 寄件人(人或 App)在優先聯絡人名單 → 第一列「Workspace」右邊出現優先標示(2026-11-27 user) */
   priority?: boolean
@@ -165,25 +169,30 @@ export function NotificationBanner({
   const canReply = kind !== 'app' && !data.actions?.length && !data.reaction
   // 第三區存在(輸入框或按鈕)→ 訊息列固定高,卡片高度不跳;都沒有 → hug
   const hasFooter = canReply || showActions
-  // Group chat 第二排 =「人名: 訊息」,才看得出是誰說的(2026-11-17 user)
-  // Emoji 回應第二排:DM =「Reacted to your message: 原訊息」;Group chat =「人名 reacted to your message: 原訊息」(2026-11-17 user)
-  const reactedTo = data.reaction ? `reacted to your message: ${data.reaction.message}` : ''
-  // 轉傳第二排(2026-11-17 user):有附話才接「: 附話」
-  const forwardedText = data.forwarded
-    ? `forwarded a message${data.body ? `: ${data.body}` : ''}`
-    : ''
-  // 句首(DM 沒有人名開頭)大寫:reacted → Reacted、forwarded → Forwarded
+  // Group chat 一般訊息 =「人名: 訊息」一列,才看得出是誰說的(2026-11-17 user)
+  // 動作類通知(轉傳 / @提及 / Emoji 回應)(2026-12-02 user):動作與訊息分成兩列 ——
+  //   動作列 = 誰做了什麼(DS fg-muted,寫死深色主題的值);訊息列 = 對方輸入 / 附上的訊息。
+  //   Comfy:兩列剛好填滿原本「兩行訊息」的高度,卡片高度不變;Compact 只有一行 → 只放動作列,訊息不呈現。
+  // 句首(DM 沒有人名開頭)大寫:reacted → Reacted、forwarded → Forwarded;@mentioned 以 @ 開頭,維持原樣
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
   const actorVerb = (t: string) => (kind === 'group' && data.actor ? `${data.actor.name} ${t}` : cap(t))
-  // 預覽關閉:不論情境(DM / Group / App / 轉傳 / 回應 / 提及),第二排一律同一句(2026-11-17 user)
+  const action: { verb: string; message: string } | null = data.reaction
+    ? { verb: actorVerb('reacted to your message'), message: data.reaction.message }
+    : data.forwarded
+      ? { verb: actorVerb('forwarded a message'), message: body }
+      : data.mention
+        ? { verb: actorVerb(data.mention === 'all' ? '@mentioned all' : '@mentioned you'), message: body }
+        : null
+  // 預覽關閉:不論情境(DM / Group / App / 轉傳 / 回應 / 提及),訊息區一律只有這一句(2026-11-17 user)→ 動作列也不出
+  const showActionRows = !!action && showPreview && !result
   const messageText = result ?? (
     !showPreview
       ? PREVIEW_HIDDEN
-      : data.reaction
-      ? actorVerb(reactedTo)
-      : data.forwarded
-        ? actorVerb(forwardedText)
-        : kind === 'group' && data.actor ? `${data.actor.name}: ${body}` : body
+      : kind === 'group' && data.actor ? `${data.actor.name}: ${body}` : body
+  )
+  /** 動作列:DS fg-muted;卡片是固定深色 → 包 data-theme="dark" 取深色主題的值(同優先標示的做法) */
+  const actionRow = action && (
+    <span data-theme="dark" className="block truncate text-[14px] font-normal leading-[1.5] text-fg-muted">{action.verb}</span>
   )
   /** 動作按鈕:DS Button tertiary sm,dark mode;一顆撐滿、兩顆平分,間距 8(2026-11-17 user 由 12 改 8) */
   const actionButtons = (fill: boolean) =>
@@ -203,19 +212,8 @@ export function NotificationBanner({
   const titleText = kind === 'app' ? data.appInfo!.name : kind === 'group' ? data.context! : name
   // 第二區第一排:App 多一個「APP」標籤(DS Tag turquoise sm,dark mode;左右 4px、上下 0 —— Tag 外框 px-1 改 px-0,只留文字本身的 4px)
   const titleRow = (
-    // 標籤與名字間距 8(2026-11-17 user):@You / @All 在名字左邊,APP 在名字右邊
+    // 標籤與名字間距 8(2026-11-17 user):APP 在名字右邊(@You / @All 標籤 2026-12-02 移除,改頭像徽章)
     <span className="flex min-w-0 items-center gap-2">
-      {data.mention && (
-        // 大小同 APP 標籤(sm、左右 4、上下 0;無外框,2026-11-17 user);顏色依 user 指定寫死:底 #FFECB2、字 #C36100
-        <Tag
-          color="yellow"
-          size="sm"
-          className={`shrink-0 px-0 py-0 ${MENTION_TAG_NUDGE}`}
-          style={{ background: '#FFECB2', color: '#C36100' }}
-        >
-          {data.mention === 'all' ? '@All' : '@You'}
-        </Tag>
-      )}
       <span className="truncate text-[14px] font-bold leading-[1.5] text-white">{titleText}</span>
       {kind === 'app' && (
         // 內框 1px,顏色同文字(currentColor)(2026-11-17 user)
@@ -323,15 +321,18 @@ export function NotificationBanner({
     <span className="relative h-10 w-10 shrink-0">
       <Avatar src={data.actor.avatarUrl} alt={data.actor.name} size={40} />
       <span className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_#E8E8E8]" aria-hidden />
-      {data.reaction && (
-        // Emoji 徽章(2026-11-20 user):18px 白圓、emoji 14px 置中;從頭像右下角再往右、往下各推 4px,少遮一點頭像;
-        // 外框 1.5px 用卡片底色,像從頭像裡挖出一圈
+      {(data.reaction || data.forwarded || data.mention) && (
+        // 頭像徽章(2026-11-20 user):18px 白圓、內容 14px 置中;從頭像右下角再往右、往下各推 4px,少遮一點頭像;
+        // 外框 1.5px 用卡片底色,像從頭像裡挖出一圈。
+        // 2026-12-02 user:轉傳 / @提及也用同一個徽章,內容換成 lucide forward / at-sign,尺寸同 emoji(14)。
+        // 圖示顏色 = DS token notification(2026-12-02 user);push banner 不隨主題變 → 包 data-theme="dark" 寫死深色值(同優先標示)
         <span
-          className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white text-[14px] leading-none"
+          data-theme="dark"
+          className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white text-[14px] leading-none text-notification"
           style={{ boxShadow: '0 0 0 1.5px #33337B' }}
           aria-hidden
         >
-          {data.reaction.emoji}
+          {data.reaction ? data.reaction.emoji : data.forwarded ? <Forward size={14} /> : <AtSign size={14} />}
         </span>
       )}
     </span>
@@ -431,9 +432,14 @@ export function NotificationBanner({
                 className="flex min-w-0 flex-col rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
                 {titleRow}
-                {/* 一行訊息;可回覆時這一列固定 28(= 輸入框高),App 不能回覆 → hug */}
-                <span className={`flex items-center ${canReply ? 'h-7' : ''}`}>
-                  <span className="truncate text-[14px] font-normal leading-[1.5] text-white">{compactBody}</span>
+                {/* 一行訊息;可回覆時這一列固定 28(= 輸入框高),App 不能回覆 → hug。
+                    動作類通知只放動作列,訊息不呈現(2026-12-02 user:Compact 只能呈現兩列) */}
+                <span className={`flex min-w-0 items-center ${canReply ? 'h-7' : ''}`}>
+                  {showActionRows ? (
+                    <span className="min-w-0 flex-1">{actionRow}</span>
+                  ) : (
+                    <span className="truncate text-[14px] font-normal leading-[1.5] text-white">{compactBody}</span>
+                  )}
                 </span>
               </button>
             )}
@@ -486,10 +492,18 @@ export function NotificationBanner({
         {avatarEl}
         <span className="flex min-w-0 flex-1 flex-col">
           {titleRow}
-          {/* 最多兩行;可回覆時固定兩行高,App 不能回覆 → hug */}
-          <span className={`line-clamp-2 text-[14px] font-normal leading-[1.5] text-white ${hasFooter ? 'h-[3em]' : ''}`}>
-            {messageText}
-          </span>
+          {/* 最多兩行;可回覆時固定兩行高,App 不能回覆 → hug。
+              動作類通知:第一行動作(muted)、第二行訊息(一行),合起來同樣兩行高(2026-12-02 user) */}
+          {showActionRows ? (
+            <span className={`flex min-w-0 flex-col text-[14px] leading-[1.5] ${hasFooter ? 'h-[3em]' : ''}`}>
+              {actionRow}
+              {action!.message && <span className="truncate text-[14px] font-normal leading-[1.5] text-white">{action!.message}</span>}
+            </span>
+          ) : (
+            <span className={`line-clamp-2 text-[14px] font-normal leading-[1.5] text-white ${hasFooter ? 'h-[3em]' : ''}`}>
+              {messageText}
+            </span>
+          )}
         </span>
       </button>
 
@@ -594,12 +608,10 @@ export function useBannerStack() {
 
 /**
  * 標籤文字光學置中(2026-11-18 user:「APP 看起來偏上」)。不改 DS Tag 的 20px 高與 130% 行高,只把字往下推。
- * 原因:標籤裡沒有下伸部的字(APP / You),行框底部預留的下伸空間是空的 → 字形實測偏上;P、@ 的重量又在上半部,看起來更高。
+ * 原因:標籤裡沒有下伸部的字(APP),行框底部預留的下伸空間是空的 → 字形實測偏上;P 的重量又在上半部,看起來更高。
  * - APP:實測頂 5.3 / 底 5.7。下移 0.5px 只在 2x 以上螢幕套用 —— 1x 會進位成 1px 反而偏下 0.8px,1x 維持原位(1 像素內最接近置中)。
- * - @You / @All:@ 字形頂端比大寫高,實測 1x 頂 3.8 / 底 5.2、2x 頂 3.8 / 底 4.7 → 一律下移 0.5px(1x 進位成 1px 後為 4.8 / 4.2)。
  */
 const APP_TAG_NUDGE = '[@media(min-resolution:2dppx)]:[&>span]:translate-y-[0.5px]'
-const MENTION_TAG_NUDGE = '[&>span]:translate-y-[0.5px]'
 
 /** 疊放區位置(2026-11-17 user):右下角,距右 16、距底 120;卡片之間 16(2026-11-25 user,原 8) */
 const STACK_GAP = 16
